@@ -3,7 +3,7 @@ import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config } from './lib/config.js';
-import { store } from './lib/store.js';
+import { store, initStore, flushStore } from './lib/store.js';
 import {
   clearOauthState,
   clearSession,
@@ -253,7 +253,18 @@ app.use((error, _req, res, _next) => {
   res.status(500).json({ error: 'حدث خطأ غير متوقع.' });
 });
 
+// نحمّل البيانات الدائمة قبل فتح الخدمة
+await initStore();
+
 app.listen(config.port, () => {
   console.log(`CORTEZ SHOP → ${config.baseUrl}`);
   console.log(config.demoMode ? '⚠ وضع تجريبي مفعّل' : '✓ تسجيل الدخول عبر ديسكورد مفعّل');
 });
+
+// Render يرسل SIGTERM قبل إطفاء الخدمة: نحفظ آخر نسخة
+for (const signal of ['SIGTERM', 'SIGINT']) {
+  process.on(signal, async () => {
+    await flushStore();
+    process.exit(0);
+  });
+}
