@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css?v=11">
+  <link rel="stylesheet" href="/styles.css?v=12">
 </head>
 <body>
   <div class="backdrop" aria-hidden="true">
@@ -29,6 +29,7 @@
     <nav class="nav" id="nav" hidden>
       <a href="#/shop" data-route="shop">المتجر</a>
       <a href="#/orders" data-route="orders" id="ordersLink">طلباتي</a>
+      <a href="#/cart" data-route="cart" id="cartLink">السلة <span class="cart-count" id="cartCount" hidden>0</span></a>
       <a href="#/admin" data-route="admin" id="adminLink" hidden>لوحة التحكم</a>
     </nav>
     <div class="user-area" id="userArea"></div>
@@ -118,6 +119,25 @@
     </section>
 
     <!-- لوحة التحكم -->
+    <section class="view" id="view-cart" hidden>
+      <div class="section-head">
+        <div><p class="eyebrow">YOUR CART</p><h2>السلة</h2></div>
+        <button class="btn btn--ghost" id="clearCartBtn" type="button">تفريغ السلة</button>
+      </div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>المنتج</th><th>سعر الوحدة</th><th>الكمية</th><th>المجموع</th><th></th></tr></thead>
+          <tbody id="cartBody"></tbody>
+        </table>
+      </div>
+      <div class="empty" id="cartEmpty" hidden>السلة فارغة. زيد منتجات من المتجر.</div>
+      <div class="cart-foot">
+        <div class="cart-total">الإجمالي <strong id="cartTotal">0</strong></div>
+        <button class="btn btn--primary" id="checkoutBtn" type="button">تأكيد الطلب</button>
+      </div>
+      <label class="cart-note">ملاحظة (اختياري)<textarea id="cartNote" rows="2" maxlength="300" placeholder="مثال: التوصيل في Los Santos"></textarea></label>
+    </section>
+
     <section class="view" id="view-admin" hidden>
       <div class="section-head">
         <div>
@@ -215,11 +235,14 @@
         <div>سعر الوحدة <strong id="buyPrice">0</strong></div>
         <div class="buy-total">الإجمالي <strong id="buyTotal">0</strong></div>
       </div>
-      <button class="btn btn--primary btn--block" id="confirmBuy">تأكيد الطلب</button>
+      <div class="modal__actions">
+        <button class="btn btn--primary btn--block" id="addToCartBtn" type="button">زيد للسلة</button>
+        <button class="btn btn--ghost btn--block" id="confirmBuy" type="button">اطلب مباشرة</button>
+      </div>
     </div>
   </div>
 
   <div class="toast" id="toast" hidden></div>
-  <script src="/app.js?v=11"></script>
+  <script src="/app.js?v=12"></script>
 </body>
 </html>
