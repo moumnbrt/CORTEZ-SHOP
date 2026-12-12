@@ -45,6 +45,103 @@ async function api(path, options = {}) {
   return data;
 }
 
+const CART_KEY = 'cortez-cart-v1';
+
+const orderItems = (order) =>
+  Array.isArray(order.items) && order.items.length ? order.items : null;
+
+const orderSummary = (order) => {
+  const items = orderItems(order);
+  return items
+    ? items.map((line) => `${line.name} × ${line.quantity}`).join('، ')
+    : `${order.productName || '—'} × ${order.quantity ?? 0}`;
+};
+
+const orderUnits = (order) => {
+  const items = orderItems(order);
+  return items
+    ? items.reduce((sum, line) => sum + Number(line.quantity || 0), 0)
+    : Number(order.quantity || 0);
+};
+
+const orderUnitPrice = (order) => {
+  const items = orderItems(order);
+  if (!items) return money(order.unitPrice);
+  return items.length === 1 ? money(items[0].unitPrice) : '—';
+};
+
+function readCart() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CART_KEY) || '[]');
+    return Array.isArray(raw) ? raw.filter((line) => line && line.id && line.quantity > 0) : [];
+  } catch {
+    return [];
+  }
+}
+
+let cart = readCart();
+
+const cartCount = () => cart.reduce((sum, line) => sum + Number(line.quantity || 0), 0);
+
+function writeCart() {
+  try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch { /* ignore */ }
+  updateCartBadge();
+}
+
+function updateCartBadge() {
+  const badge = $('cartCount');
+  if (!badge) return;
+  const count = cartCount();
+  badge.textContent = String(count);
+  badge.hidden = count === 0;
+}
+
+function addToCart(productId, quantity) {
+  const product = state.products.find((item) => item.id === productId);
+  if (!product) return;
+  const line = cart.find((item) => item.id === productId);
+  const next = (line?.quantity || 0) + quantity;
+  if (next > product.stock) {
+    toast(`المتوفر من «${product.name}» هو ${product.stock} فقط.`, true);
+    return;
+  }
+  if (line) line.quantity = next;
+  else cart.push({ id: productId, quantity });
+  writeCart();
+  toast(`تزاد «${product.name}» للسلة.`);
+}
+
+function renderCart() {
+  const rows = cart
+    .map((line) => {
+      const product = state.products.find((item) => item.id === line.id);
+      if (!product) return null;
+      return { product, quantity: Math.min(line.quantity, product.stock) };
+    })
+    .filter(Boolean);
+
+  cart = rows.map((row) => ({ id: row.product.id, quantity: row.quantity }));
+  writeCart();
+
+  const body = $('cartBody');
+  if (!body) return;
+  body.innerHTML = rows.map(({ product, quantity }) => `<tr>
+    <td>${esc(product.name)}</td>
+    <td>${money(product.price)}</td>
+    <td>
+      <input class="cart-qty" type="number" min="1" max="${product.stock}" value="${quantity}" data-qty="${esc(product.id)}">
+    </td>
+    <td><strong>${money(product.price * quantity)}</strong></td>
+    <td><button class="btn btn--danger" type="button" data-remove="${esc(product.id)}">حذف</button></td>
+  </tr>`).join('');
+
+  const total = rows.reduce((sum, row) => sum + row.product.price * row.quantity, 0);
+  $('cartTotal').textContent = money(total);
+  $('cartEmpty').hidden = rows.length > 0;
+  const checkout = $('checkoutBtn');
+  if (checkout) checkout.disabled = rows.length === 0;
+}
+
 let toastTimer;
 function toast(message, isError = false) {
   const element = $('toast');
@@ -147,9 +244,9 @@ async function loadOrders() {
   $('ordersEmpty').hidden = orders.length > 0;
   $('ordersBody').innerHTML = orders.map((order) => `<tr>
     ${state.me?.isAdmin ? `<td>${esc(order.username)}</td>` : ''}
-    <td>${esc(order.productName)}</td>
-    <td>${order.quantity}</td>
-    <td>${money(order.unitPrice)}</td>
+    <td>${esc(orderSummary(order))}</td>
+    <td>${orderUnits(order)}</td>
+    <td>${orderUnitPrice(order)}</td>
     <td><strong>${money(order.total)}</strong></td>
     <td><span class="status ${statusClass(order.status)}">${esc(order.status)}</span></td>
     <td>${dateOf(order.createdAt)}</td>
@@ -219,8 +316,8 @@ async function loadAdmin() {
 
   $('adminOrdersBody').innerHTML = orders.map((order) => `<tr>
     <td>${esc(order.username)}</td>
-    <td>${esc(order.productName)}</td>
-    <td>${order.quantity}</td>
+    <td>${esc(orderSummary(order))}</td>
+    <td>${orderUnits(order)}</td>
     <td>${money(order.total)}</td>
     <td>
       <select data-status="${esc(order.id)}">
@@ -344,6 +441,16 @@ async function route() {
     try { await loadOrders(); } catch (error) { toast(error.message, true); }
     return;
   }
+  if (name === 'cart') {
+    showView('cart');
+    try {
+      if (!state.products.length) await loadProducts();
+      renderCart();
+    } catch (error) {
+      toast(error.message, true);
+    }
+    return;
+  }
   if (name === 'admin') {
     if (!state.me.isAdmin) {
       location.hash = '#/shop';
@@ -381,18 +488,86 @@ function bindEvents() {
   });
   $('buyQuantity').addEventListener('input', updateBuyTotal);
 
+  $('addToCartBtn').addEventListener('click', () => {
+    if (!state.selectedProduct) return;
+    const quantity = Math.max(1, Math.floor(Number($('buyQuantity').value) || 1));
+    addToCart(state.selectedProduct.id, quantity);
+    $('buyModal').hidden = true;
+  });
+
   $('confirmBuy').addEventListener('click', async () => {
-    const quantity = Math.floor(Number($('buyQuantity').value));
+    if (!state.selectedProduct) return;
+    const quantity = Math.max(1, Math.floor(Number($('buyQuantity').value) || 1));
     try {
       await api('/api/orders', {
         method: 'POST',
-        body: JSON.stringify({ productId: state.selectedProduct.id, quantity }),
+        body: JSON.stringify({ items: [{ productId: state.selectedProduct.id, quantity }] }),
       });
       $('buyModal').hidden = true;
       toast('تم تسجيل طلبك بنجاح.');
       await loadProducts();
+      renderProducts();
     } catch (error) {
       toast(error.message, true);
+    }
+  });
+
+  $('cartBody').addEventListener('change', (event) => {
+    const input = event.target.closest('[data-qty]');
+    if (!input) return;
+    const id = input.dataset.qty;
+    const product = state.products.find((item) => item.id === id);
+    const quantity = Math.floor(Number(input.value) || 0);
+    if (!product) return;
+    if (quantity < 1) {
+      cart = cart.filter((line) => line.id !== id);
+    } else {
+      const line = cart.find((item) => item.id === id);
+      if (line) line.quantity = Math.min(quantity, product.stock);
+    }
+    writeCart();
+    renderCart();
+  });
+
+  $('cartBody').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-remove]');
+    if (!button) return;
+    cart = cart.filter((line) => line.id !== button.dataset.remove);
+    writeCart();
+    renderCart();
+  });
+
+  $('clearCartBtn').addEventListener('click', () => {
+    cart = [];
+    writeCart();
+    renderCart();
+    toast('تفّرغت السلة.');
+  });
+
+  $('checkoutBtn').addEventListener('click', async () => {
+    if (!cart.length) return;
+    const button = $('checkoutBtn');
+    button.disabled = true;
+    try {
+      await api('/api/orders', {
+        method: 'POST',
+        body: JSON.stringify({
+          items: cart.map((line) => ({ productId: line.id, quantity: line.quantity })),
+          note: ($('cartNote')?.value || '').trim(),
+        }),
+      });
+      cart = [];
+      writeCart();
+      if ($('cartNote')) $('cartNote').value = '';
+      toast('تم تسجيل الطلب. غادي تشوفو في «طلباتي».');
+      await loadProducts();
+      renderProducts();
+      location.hash = '#/orders';
+    } catch (error) {
+      toast(error.message, true);
+      renderCart();
+    } finally {
+      button.disabled = false;
     }
   });
 
@@ -474,6 +649,7 @@ function bindEvents() {
 
 async function init() {
   bindEvents();
+  updateCartBadge();
   setInterval(() => {
     const clock = $('consoleClock');
     if (clock) clock.textContent = new Date().toLocaleTimeString('en-GB');
