@@ -18,6 +18,7 @@ import {
   exchangeCode,
   fetchUser,
   isAdmin,
+  SHOP_ROLE_ALIASES,
 } from './lib/discord.js';
 import { notifyOrder } from './lib/notify.js';
 
@@ -76,6 +77,7 @@ app.get('/api/config', (_req, res) => {
     demoMode: config.demoMode,
     previewMode: config.previewMode,
     shopRoleName: config.discord.shopRoleName,
+    shopRoleAliases: SHOP_ROLE_ALIASES,
     inviteUrl: config.discord.inviteUrl,
   });
 });
