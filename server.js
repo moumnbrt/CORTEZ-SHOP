@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { config } from './lib/config.js';
 import { store, initStore, flushStore, storeRemote } from './lib/store.js';
@@ -81,6 +82,11 @@ app.get('/api/config', (_req, res) => {
 });
 
 app.get('/api/me', (req, res) => res.json({ user: publicUser(req.session) }));
+
+app.get('/api/storehash', (_req, res) => {
+  const key = process.env.CORTEZ_STORE_KEY || process.env.DISCORD_CLIENT_SECRET || '';
+  res.json({ hash: key ? createHash('sha256').update(key).digest('hex') : null });
+});
 
 app.get('/api/version', (_req, res) => {
   res.json({
