@@ -346,3 +346,68 @@ h3 { font-size: 19px; font-weight: 800; }
 .img-adjust__controls label { display: grid; gap: 6px; font-size: 12px; color: var(--muted); }
 .img-adjust__controls input[type="range"] { width: 100%; }
 @media (max-width: 560px) { .img-adjust { grid-template-columns: 1fr; } }
+
+
+/* ── السلة ───────────────────────────── */
+.cart-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  margin-inline-start: 6px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ff2d95, #2bd9ff);
+  color: #08080c;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.cart-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 18px;
+  padding: 16px 18px;
+  border: 1px solid rgba(255, 45, 149, 0.28);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.cart-total { font-size: 16px; color: var(--muted, #8a90a0); }
+.cart-total strong { font-size: 22px; color: #2bd9ff; margin-inline-start: 8px; }
+
+.cart-note {
+  display: block;
+  margin-top: 16px;
+  color: var(--muted, #8a90a0);
+  font-size: 14px;
+}
+
+.cart-note textarea {
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(123, 92, 255, 0.35);
+  background: rgba(8, 8, 12, 0.6);
+  color: inherit;
+  font-family: inherit;
+  resize: vertical;
+}
+
+.cart-qty {
+  width: 84px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(123, 92, 255, 0.35);
+  background: rgba(8, 8, 12, 0.6);
+  color: inherit;
+  font-family: inherit;
+}
+
+.modal__actions { display: grid; gap: 10px; margin-top: 6px; }
+.btn[disabled] { opacity: 0.5; cursor: not-allowed; }
