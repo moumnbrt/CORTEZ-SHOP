@@ -117,18 +117,41 @@ app.get('/api/orders', requireAuth, (req, res) => {
 });
 
 app.post('/api/orders', requireAuth, requireShopRole, async (req, res) => {
-  const product = store.product(String(req.body.productId || ''));
-  if (!product || !product.active) {
-    return res.status(404).json({ error: 'المنتج غير موجود.' });
+  const rawItems = Array.isArray(req.body.items) && req.body.items.length
+    ? req.body.items
+    : [{ productId: req.body.productId, quantity: req.body.quantity }];
+
+  if (rawItems.length > 25) {
+    return res.status(400).json({ error: 'عدد المنتجات في الطلب كبير جداً.' });
   }
-  const quantity = Math.floor(Number(req.body.quantity));
-  if (!Number.isInteger(quantity) || quantity < 1) {
-    return res.status(400).json({ error: 'الكمية غير صحيحة.' });
+
+  const wanted = new Map();
+  for (const item of rawItems) {
+    const id = String(item?.productId || '');
+    const quantity = Math.floor(Number(item?.quantity));
+    if (!id || !Number.isInteger(quantity) || quantity < 1) {
+      return res.status(400).json({ error: 'الكمية غير صحيحة.' });
+    }
+    wanted.set(id, (wanted.get(id) || 0) + quantity);
   }
-  if (quantity > product.stock) {
-    return res.status(409).json({ error: 'الكمية المتوفرة غير كافية.' });
+
+  const lines = [];
+  for (const [id, quantity] of wanted) {
+    const product = store.product(id);
+    if (!product || !product.active) {
+      return res.status(404).json({ error: 'أحد المنتجات في السلة غير متوفر.' });
+    }
+    if (quantity > product.stock) {
+      return res.status(409).json({ error: `الكمية المتوفرة من «${product.name}» غير كافية.` });
+    }
+    lines.push({ product, quantity });
   }
-  const order = store.addOrder({ product, quantity, user: req.session });
+
+  if (!lines.length) {
+    return res.status(400).json({ error: 'السلة فارغة.' });
+  }
+
+  const order = store.addOrder({ items: lines, user: req.session, note: req.body.note });
   try {
     await notifyOrder(order);
   } catch (error) {
