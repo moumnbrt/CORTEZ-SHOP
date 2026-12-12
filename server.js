@@ -3,7 +3,7 @@ import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config } from './lib/config.js';
-import { store, initStore, flushStore } from './lib/store.js';
+import { store, initStore, flushStore, storeRemote } from './lib/store.js';
 import {
   clearOauthState,
   clearSession,
@@ -81,6 +81,16 @@ app.get('/api/config', (_req, res) => {
 });
 
 app.get('/api/me', (req, res) => res.json({ user: publicUser(req.session) }));
+
+app.get('/api/version', (_req, res) => {
+  res.json({
+    code: 'persist-v2',
+    persistent: storeRemote.enabled,
+    store: storeRemote.url,
+    products: store.products().length,
+    orders: store.orders().length,
+  });
+});
 
 app.get('/api/products', (_req, res) => {
   res.json({
