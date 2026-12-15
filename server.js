@@ -89,6 +89,7 @@ app.get('/api/version', (_req, res) => {
     code: 'persist-v2',
     persistent: storeRemote.enabled,
     store: storeRemote.url,
+    shopRoles: config.discord.shopRoleIds.length,
     products: store.products().length,
     orders: store.orders().length,
   });
