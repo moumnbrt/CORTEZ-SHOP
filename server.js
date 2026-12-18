@@ -3,7 +3,7 @@ import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config } from './lib/config.js';
-import { store, initStore, flushStore, storeRemote } from './lib/store.js';
+import { store, initStore, flushStore, getStoreBackend } from './lib/store.js';
 import {
   clearOauthState,
   clearSession,
@@ -88,7 +88,7 @@ app.get('/api/version', (_req, res) => {
   res.json({
     code: 'persist-v2',
     persistent: storeRemote.enabled,
-    store: storeRemote.url,
+    backend: getStoreBackend(),
     shopRoles: config.discord.shopRoleIds.length,
     products: store.products().length,
     orders: store.orders().length,
