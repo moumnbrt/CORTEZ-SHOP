@@ -87,7 +87,7 @@ app.get('/api/me', (req, res) => res.json({ user: publicUser(req.session) }));
 app.get('/api/version', (_req, res) => {
   res.json({
     code: 'persist-v2',
-    persistent: storeRemote.enabled,
+    persistent: true,
     backend: getStoreBackend(),
     shopRoles: config.discord.shopRoleIds.length,
     products: store.products().length,
